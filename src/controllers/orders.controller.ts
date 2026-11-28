@@ -60,7 +60,7 @@ export async function createOrder(req: Request, res: Response) {
     const result = createOrderSchema.safeParse(req.body);
     if (!result.success) return validationError(res, zodDetails(result.error));
 
-    const order = await placeOrder(req.user.id, result.data.items, result.data.note);
+    const order = await placeOrder(currentUser(req).id, result.data.items, result.data.note);
     return res.status(201).location(`/orders/${order.id}`).json(order);
   } catch (error) {
     return handleError(res, error);
@@ -75,7 +75,7 @@ export async function updateStatusOrder(req: Request, res: Response) {
     const body = orderUpdateSchema.safeParse(req.body);
     if (!body.success) return validationError(res, zodDetails(body.error));
 
-    const order = await updateStatusOrderService(params.data.id, req.user, body.data.status);
+    const order = await updateStatusOrderService(params.data.id, currentUser(req), body.data.status);
     return res.status(200).json(order);
   } catch (error) {
     return handleError(res, error);
@@ -88,7 +88,7 @@ export async function getOrders(req: Request, res: Response) {
     if (!query.success) return validationError(res, zodDetails(query.error));
 
     const { status, sort, page, pageSize } = query.data;
-    const result = await listOrders(req.user, {
+    const result = await listOrders(currentUser(req), {
       statuses: status,
       newestFirst: sort === "-createdAt",
       page,
@@ -105,7 +105,7 @@ export async function getOrderById(req: Request, res: Response) {
     const params = idParamSchema.safeParse(req.params);
     if (!params.success) return validationError(res, zodDetails(params.error));
 
-    const order = await getOrder(params.data.id, req.user);
+    const order = await getOrder(params.data.id, currentUser(req));
     return res.status(200).json(order);
   } catch (error) {
     return handleError(res, error);

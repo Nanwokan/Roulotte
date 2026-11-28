@@ -8,12 +8,13 @@ import docsRoute from "./docs.route.js";
 import eventsRoute from "./events.route.js";
 import type { Auth } from "../fourni/auth/auth.js";
 import type { PaymentGateway } from "../lib/payment/payment-gateway.js";
+import type { DishReader } from "../repositories/dishes.repository.js";
 
-export default (app: Express, auth:Auth, paymentGateway: PaymentGateway) => {
+export default (app: Express, auth:Auth, paymentGateway: PaymentGateway, dishReader: DishReader) => {
   healthRoute(app);
   categoryRoute(app);
   allergenRoute(app);
-  dishRoute(app, auth);
+  dishRoute(app, auth, dishReader);
   orderRoute(app, auth, paymentGateway);
   docsRoute(app);
   eventsRoute(app, auth);

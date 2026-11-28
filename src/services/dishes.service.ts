@@ -1,7 +1,6 @@
 import {
-  findDishes,
-  findDishById,
   type DishFilters,
+  type DishReader,
   findDishByName,
   createDish,
 } from "../repositories/dishes.repository.js";
@@ -16,12 +15,12 @@ import { findExistingAllergenOfDish } from "../repositories/allergens.repository
 type DishInput = z.infer<typeof dishSchema>;
 
 
-export async function getAllDishes(filters: DishFilters = {}) {
-  return findDishes(filters);
+export async function getAllDishes(reader: DishReader, filters: DishFilters = {}) {
+  return reader.findDishes(filters);
 }
 
-export async function getDishById(id: number) {
-  return findDishById(id);
+export async function getDishById(reader: DishReader, id: number) {
+  return reader.findDishById(id);
 }
 
 export async function createDishService(input: DishInput) {

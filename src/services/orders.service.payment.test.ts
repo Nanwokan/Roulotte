@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakeGateway } from "../lib/payment/fake-gateway.js";
 import { findOrderById, markOrderAsPaid } from "../repositories/orders.repository.js";
 import { HttpError } from "../utils/http-error.js";
+import { publishOrderUpdated } from "./events.service.js";
 import { payOrder } from "./orders.service.js";
 
 vi.mock("../lib/prisma.js", () => ({ prisma: {} }));
 vi.mock("../repositories/orders.repository.js");
+vi.mock("./events.service.js");
 
 type OrderRow = NonNullable<Awaited<ReturnType<typeof findOrderById>>>;
 
@@ -51,6 +53,7 @@ describe("payOrder", () => {
     });
     expect(markOrderAsPaid).toHaveBeenCalledWith(12);
     expect(order.paymentStatus).toBe("PAID");
+    expect(publishOrderUpdated).toHaveBeenCalledWith(order); // le client est prévenu par l'événement order.updated
   });
 
   it.each([

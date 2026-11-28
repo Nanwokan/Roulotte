@@ -182,5 +182,7 @@ export async function payOrder(
     );
   }
 
-  return getOrder(order.id, user);
+  const paidOrder = await getOrder(order.id, user);
+  publishOrderUpdated(paidOrder);
+  return paidOrder;
 }

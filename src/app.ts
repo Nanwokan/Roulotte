@@ -12,7 +12,7 @@ export function CreateApp() {
   const container = createContainer()
   const app = express();
 
-  installSecurity(app, { corsOrigin: process.env.CORS_ORIGIN }); // AVANT les routes
+  installSecurity(app, { corsOrigin: process.env.CORS_ORIGIN! }); // AVANT les routes
   app.use(requestId);
   app.use("/uploads", (_req, res, next) => {
     // Les images doivent pouvoir être affichées par le front sur un autre port.
@@ -25,7 +25,7 @@ export function CreateApp() {
   }));
 
   app.use("/auth", container.auth.router);
-  registerRoutes(app, container.auth, container.paymentGateway); // les routes
+  registerRoutes(app, container.auth, container.paymentGateway, container.dishReader); // les routes
 
   app.use(authErrorHandler);
   app.use(notFound);

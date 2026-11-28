@@ -1,6 +1,7 @@
 import { createAuth } from "./fourni/auth/index.js";
 import { userRepository } from "./repositories/user.repository.js";
 import { createPaymentGateway } from "./lib/payment/payment-gateway.factory.js";
+import { prismaDishReader, type DishReader } from "./repositories/dishes.repository.js";
 
 export function createContainer() {
   const auth = createAuth({
@@ -10,9 +11,13 @@ export function createContainer() {
   });
  
   const paymentGateway = createPaymentGateway();
+
+  const dishReader: DishReader = prismaDishReader;
+
   return {
     auth,
     paymentGateway,
+    dishReader,
   };
 }
 
