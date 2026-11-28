@@ -1,3 +1,7 @@
+import { createFakeGateway } from "./fake-gateway.js";
+import type { PaymentGateway } from "./payment-gateway.js";
+import { createSimulatorGateway } from "./simulator-gateway.js";
+
 function isHttpUrl(value: string) {
   return URL.canParse(value) && ["http:", "https:"].includes(new URL(value).protocol);
 }
@@ -14,4 +18,21 @@ export function readSimulatorSettings() {
   }
 
   return { url, apiKey };
+}
+
+export function createPaymentGateway(
+  provider: string = process.env.PAYMENT_PROVIDER ?? "simulator",
+): PaymentGateway {
+  if (provider === "fake") {
+    // vitest définit NODE_ENV=test : partout ailleurs, le faux gateway est refusé au démarrage
+    if (process.env.NODE_ENV !== "test") {
+      throw new Error("PAYMENT_PROVIDER=fake est réservé aux tests (NODE_ENV=test)");
+    }
+    return createFakeGateway();
+  }
+  if (provider === "simulator") {
+    const { url, apiKey } = readSimulatorSettings();
+    return createSimulatorGateway(url, apiKey);
+  }
+  throw new Error(`PAYMENT_PROVIDER inconnu : ${provider}`);
 }
