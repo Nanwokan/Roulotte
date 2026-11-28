@@ -14,5 +14,5 @@ export interface PaymentGateway {
   //   402 PAYMENT_DECLINED
   //   502 PAYMENT_PROVIDER_ERROR
   //   504 PAYMENT_PROVIDER_TIMEOUT
-  charge(request: PaymentRequest): Promise<PaymentResult>;
+  pay(request: PaymentRequest): Promise<PaymentResult>;
 }
