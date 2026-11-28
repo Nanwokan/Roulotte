@@ -1,7 +1,7 @@
 import { prisma } from "../src/lib/prisma.js";
 import bcrypt from "bcryptjs";
 
-const hashPassword = async (password) => {
+const hashPassword = async (password: string) => {
   return await bcrypt.hash(password, 10);
 };
 
