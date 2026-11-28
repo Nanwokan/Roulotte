@@ -28,7 +28,7 @@ Depuis la soutenance, nous avons poursuivi ainsi :
 - **Palier 2 terminé** : décrément du stock avec refus `OUT_OF_STOCK` dans une transaction, cycle de vie des commandes (transitions autorisées, annulation par le client, remise en stock). La recette du palier 2 est maintenant à 15/15.
 - **Palier 3 en grande partie réalisé** : flux SSE `/events`, envoi des photos de plats, en-tête `X-Request-Id`. Le Decorator du cache est écrit et testé, mais pas branché (voir « Ce qui ne fonctionne pas, et les limites »).
 - **Palier 4 : paiement** : route `POST /orders/:id/payment`, interface `PaymentGateway`, Adapter du simulateur (délai de 2 s, 3 tentatives, `Idempotency-Key`, réponse validée par Zod), Factory et faux prestataire pour les tests. Avec les deux options : Swagger UI et GitHub Actions.
-- **Qualité** : 40 tests (`npm test`), dont 7 tests HTTP avec Supertest, configuration Vitest, `tsconfig.json` versionné et passage de 34 à 2 erreurs de types, suppression de l'ancien code d'authentification remplacé par le module fourni, génération du client Prisma à l'installation.
+- **Qualité** : 40 tests (`npm test`), dont 7 tests HTTP avec Supertest, configuration Vitest, `tsconfig.json` versionné et passage de 34 à 0 erreur de types, suppression de l'ancien code d'authentification remplacé par le module fourni, génération du client Prisma à l'installation.
 
 ## Lancement
 
@@ -65,7 +65,6 @@ Au total, 70 tests de recette sur 71 sont verts. **Le palier validé de façon c
 - **Paiement** : la clé d'idempotence est tirée au hasard à chaque requête. Un client qui reclique avec la même carte après une erreur 502 ou 504 peut être débité deux fois si le prestataire avait accepté le premier paiement.
 - **Architecture** : Prisma est appelé hors des repositories dans `src/services/dishes.service.ts` (modification et suppression d'un plat), `src/services/dish-image.service.ts` et `src/routes/health.route.ts`. Les repositories sont des fonctions, sans interface (sauf `DishReader` pour la lecture de la carte). Les erreurs ne sont pas centralisées : `HttpError` est traitée dans le controller des commandes, `AuthHttpError` par le module d'authentification.
 - **Tests** : les tests HTTP (Supertest, avec une base et un prestataire simulés) ne couvrent que le paiement et la création de commande (cas 200, 401, 403, 404, 409, 402 et 422) ; les autres routes ne sont vérifiées que par la recette.
-- **TypeScript** : `npx tsc --noEmit` signale 2 erreurs (paramètres sans type de `updateDishImageController`, `src/controllers/dishes.controller.ts`).
 
 ## Schéma de données
 
@@ -162,4 +161,4 @@ Les migrations sont dans `prisma/migrations/`, le seed dans `prisma/seed.ts`.
 
 **Swagger UI** — documentation interactive sur `/docs`, alimentée par le contrat fourni. `docs/openapi.yaml` est une copie à l'identique du contrat du formateur, servie sur `/openapi.yaml` ; la route est `src/routes/docs.route.ts` (paquet `swagger-ui-express`).
 
-**GitHub Actions** — `.github/workflows/ci.yml` : à chaque push, installation (`npm ci`), vérification des types (`npx tsc --noEmit`) et tests (`npm test`). Le workflow n'a pas encore été exécuté sur GitHub, et son étape de types échoue tant que les 2 erreurs TypeScript signalées plus haut ne sont pas corrigées.
+**GitHub Actions** — `.github/workflows/ci.yml` : à chaque push, installation (`npm ci`), vérification des types (`npx tsc --noEmit`) et tests (`npm test`). Lors de sa première exécution sur GitHub, l'installation a réussi mais l'étape des types a échoué sur 2 erreurs (paramètres sans type de `updateDishImageController`, `src/controllers/dishes.controller.ts`), corrigées depuis : en local, les trois étapes passent (0 erreur de types, 40 tests).

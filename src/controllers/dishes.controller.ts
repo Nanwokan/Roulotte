@@ -108,7 +108,7 @@ export async function deleteDish(req: Request, res: Response) {
   await deleteDishService(id);
   return res.status(204).send();
 }
-export async function updateDishImageController(req, res) {
+export async function updateDishImageController(req: Request, res: Response) {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1) {
     throw new AuthHttpError(400, "VALIDATION_ERROR", "id doit être un entier >= 1");
