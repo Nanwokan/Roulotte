@@ -28,22 +28,21 @@ Depuis la soutenance, nous avons poursuivi ainsi :
 - **Palier 2 terminé** : décrément du stock avec refus `OUT_OF_STOCK` dans une transaction, cycle de vie des commandes (transitions autorisées, annulation par le client, remise en stock). La recette du palier 2 est maintenant à 15/15.
 - **Palier 3 en grande partie réalisé** : flux SSE `/events`, envoi des photos de plats, en-tête `X-Request-Id`. Le Decorator du cache est écrit et testé, mais pas branché (voir « Ce qui ne fonctionne pas, et les limites »).
 - **Palier 4 : paiement** : route `POST /orders/:id/payment`, interface `PaymentGateway`, Adapter du simulateur (délai de 2 s, 3 tentatives, `Idempotency-Key`, réponse validée par Zod), Factory et faux prestataire pour les tests. Avec les deux options : Swagger UI et GitHub Actions.
-- **Qualité** : 33 tests unitaires (`npm test`), configuration Vitest, `tsconfig.json` versionné et passage de 34 à 2 erreurs de types, suppression de l'ancien code d'authentification remplacé par le module fourni, génération du client Prisma à l'installation.
+- **Qualité** : 40 tests (`npm test`), dont 7 tests HTTP avec Supertest, configuration Vitest, `tsconfig.json` versionné et passage de 34 à 2 erreurs de types, suppression de l'ancien code d'authentification remplacé par le module fourni, génération du client Prisma à l'installation.
 
 ## Lancement
 
 ```bash
 npm install                # dépendances + génération du client Prisma
-cp .env.example .env       # puis, dans .env : renseigner JWT_SECRET (16 caractères minimum) et mettre DATABASE_URL=file:./roulotte.db
+cp .env.example .env       # puis, dans .env : renseigner JWT_SECRET (16 caractères minimum)
 npm run migrate            # crée la base et applique les migrations
 npm run seed               # 5 catégories, 14 allergènes, 16 plats, 3 comptes
 npm run dev                # http://localhost:3000
 ```
 
 - Comptes de démonstration : `admin@roulotte.test` / `Admin123!`, `cuisine@roulotte.test` / `Cuisine123!`, `client@roulotte.test` / `Client123!`.
-- `DATABASE_URL=file:./roulotte.db`
 - Pour payer une commande, le simulateur de paiement du kit doit tourner (`npm run paiement` dans le kit). `PAYMENT_URL` et `PAYMENT_API_KEY` sont obligatoires dans `.env` : l'API refuse de démarrer sans eux.
-- Tests : `npm test` (33 tests unitaires, sans API ni base).
+- Tests : `npm test` (40 tests, dont 7 tests HTTP avec Supertest, sans API ni base).
 
 ## Palier atteint
 
@@ -56,16 +55,17 @@ Mesure de la recette automatique sur une base propre, avec le simulateur de paie
 | 3 — temps réel, photos, cache | 11/12 | **partiel** (voir ci-dessous) |
 | 4 — paiement | 7/7 | paiement atteint, mais le palier 3 qu'il suppose n'est pas complet |
 
-Au total, 70 tests de recette sur 71 sont verts. **Le palier validé de façon cumulative est le palier 2.** Les 33 tests unitaires (`npm test`) passent.
+Au total, 70 tests de recette sur 71 sont verts. **Le palier validé de façon cumulative est le palier 2.** Les 40 tests (`npm test`) passent.
 
 ## Ce qui ne fonctionne pas, et les limites
 
 - **SSE** : `order.updated` n'est envoyé qu'au client de la commande, pas à la cuisine ni aux administrateurs, comme le contrat le prévoit. C'est le seul test de recette en échec (palier 3). Un paiement réussi annonce bien `order.updated`, mais seul le client le reçoit.
 - **Cache de la carte non activé** : le Decorator existe et est testé, mais il n'est pas branché. Il doit être invalidé à chaque modification d'un plat et à chaque commande (le stock change), ce qui demande un bus d'événements commun au SSE et au cache, qui n'existe pas. Les deux tests de recette sur le cache passent, mais parce qu'aucun cache n'est actif.
-- **Pas de bus d'événements** : le service des commandes appelle directement `src/services/events.service.ts` (SSE) ;
+- **Pas de bus d'événements** : le service des commandes appelle directement `src/services/events.service.ts` (SSE) ; le principe « le service ne connaît pas SSE » n'est pas respecté.
 - **Paiement** : la clé d'idempotence est tirée au hasard à chaque requête. Un client qui reclique avec la même carte après une erreur 502 ou 504 peut être débité deux fois si le prestataire avait accepté le premier paiement.
 - **Architecture** : Prisma est appelé hors des repositories dans `src/services/dishes.service.ts` (modification et suppression d'un plat), `src/services/dish-image.service.ts` et `src/routes/health.route.ts`. Les repositories sont des fonctions, sans interface (sauf `DishReader` pour la lecture de la carte). Les erreurs ne sont pas centralisées : `HttpError` est traitée dans le controller des commandes, `AuthHttpError` par le module d'authentification.
-- **Tests** : seulement des tests unitaires ; aucun test HTTP avec Supertest.
+- **Tests** : les tests HTTP (Supertest, avec une base et un prestataire simulés) ne couvrent que le paiement et la création de commande (cas 200, 401, 403, 404, 409, 402 et 422) ; les autres routes ne sont vérifiées que par la recette.
+- **TypeScript** : `npx tsc --noEmit` signale 2 erreurs (paramètres sans type de `updateDishImageController`, `src/controllers/dishes.controller.ts`).
 
 ## Schéma de données
 
