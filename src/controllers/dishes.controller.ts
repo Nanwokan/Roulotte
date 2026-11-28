@@ -1,10 +1,10 @@
 import { AuthHttpError } from "../fourni/auth/errors.js";
+import { updateDishImage } from "../services/dish-image.service.js";
 import { dishSchema, dishUpdateSchema } from "../schemas/dish.schema.js";
 import { createDishService, updateDishService,getAllDishes, getDishById, deleteDishService} from  "../services/dishes.service.js";
 import {getPagination} from "../services/pagination.service.js"
 import { paginationQuerySchema, zodDetails } from "../schemas/common.schema.js";
-// controller
-// controller
+
 export async function getDishes(req, res) {
   try {
     const { category, available, allergenFree } = req.query;
@@ -57,7 +57,6 @@ export async function getDish(req, res) {
 
     const dish = await getDishById(Number(id));
 
-    // 404 : plat inexistant
     if (!dish) {
       throw new AuthHttpError(404, "NOT_FOUND", "Plat introuvable");
     }
@@ -76,10 +75,8 @@ export async function createDish(req, res) {
     );
   }
 
-  // créer le plat (le service lève 409 ou 422 si besoin)
   const dish = await createDishService(result.data);
 
-  //répondre 201 + Location
   return res.status(201).location(`/dishes/${dish.id}`).json(dish);
 }
 
@@ -95,10 +92,8 @@ export async function updateDish(req, res) {
     );
   }
 
-  // créer le plat (le service lève 409 ou 422 si besoin)
   const dish = await updateDishService(id,result.data);
 
-  //répondre 201 + Location
   return res.status(200).json(dish);
 }
 
@@ -106,4 +101,17 @@ export async function deleteDish(req, res) {
   const id = Number(req.params.id)
   await deleteDishService(id);
   return res.status(204).send();
+}
+export async function updateDishImageController(req, res) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) {
+    throw new AuthHttpError(400, "VALIDATION_ERROR", "id doit être un entier >= 1");
+  }
+
+  if (!req.file) {
+    throw new AuthHttpError(400, "VALIDATION_ERROR", "Aucun fichier fourni");
+  }
+
+  const dish = await updateDishImage(id, req.file.buffer);
+  return res.status(200).json(dish);
 }

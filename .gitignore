@@ -8,4 +8,4 @@ tsconfig.json
 /generated/prisma
 .vscode/
 *.db
-dev.db
+dev.dbuploads/

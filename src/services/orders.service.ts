@@ -1,16 +1,22 @@
-// services/orders.service.ts
 import { HttpError } from "../utils/http-error.js";
+import { publishOrderCreated, publishOrderUpdated } from "./events.service.js";
 import {
   findDishesByIds,
   createOrder,
   findOrders,
   findOrderById,
+  transitionOrder,
 } from "../repositories/orders.repository.js";
-import { AuthHttpError } from "../fourni/auth/errors.js";
-import { prisma } from "../lib/prisma.js";
 
 type Role = "CUSTOMER" | "STAFF" | "ADMIN";
-type STATUSES = "RECEIVED" | "PREPARING" | "READY" | "PICKED_UP" | "CANCELLED";
+
+const NEXT_STATUSES: Record<string, string[]> = {
+  RECEIVED: ["PREPARING", "CANCELLED"],
+  PREPARING: ["READY", "CANCELLED"],
+  READY: ["PICKED_UP", "CANCELLED"],
+  PICKED_UP: [],
+  CANCELLED: [],
+};
 
 function toOrderResponse(o: any) {
   return {
@@ -40,7 +46,6 @@ export async function placeOrder(
   const dishes = await findDishesByIds(items.map((i) => i.dishId));
   const byId = new Map(dishes.map((d) => [d.id, d]));
 
-  // plat inexistant ou indisponible -> 422
   const problems: { dishId: number; reason: "NOT_FOUND" | "UNAVAILABLE" }[] = [];
   for (const item of items) {
     const dish = byId.get(item.dishId);
@@ -51,7 +56,6 @@ export async function placeOrder(
     throw new HttpError(422, "DISH_UNAVAILABLE", "Certains plats ne sont pas disponibles", problems);
   }
 
-  // les prix viennent de la base, jamais du client
   const lines = items.map((i) => ({
     dishId: i.dishId,
     quantity: i.quantity,
@@ -59,8 +63,10 @@ export async function placeOrder(
   }));
   const totalCents = lines.reduce((sum, l) => sum + l.quantity * l.unitPriceCents, 0);
 
-  const order = await createOrder({ userId, note: note ?? null, totalCents, lines });
-  return toOrderResponse(order);
+    const order = await createOrder({ userId, note: note ?? null, totalCents, lines });
+  const response = toOrderResponse(order);
+  publishOrderCreated(response);
+  return response;
 }
 
 export async function listOrders(
@@ -68,7 +74,6 @@ export async function listOrders(
   q: { statuses?: string[]; newestFirst: boolean; page: number; pageSize: number },
 ) {
   const where = {
-    // CUSTOMER : uniquement ses commandes
     ...(user.role === "CUSTOMER" && { userId: user.id }),
     ...(q.statuses && { status: { in: q.statuses } }),
   };
@@ -85,27 +90,42 @@ export async function listOrders(
 
 export async function getOrder(id: number, user: { id: number; role: Role }) {
   const order = await findOrderById(id);
-  // commande d'un autre client -> 404 (on ne révèle pas qu'elle existe)
   if (!order || (user.role === "CUSTOMER" && order.userId !== user.id)) {
     throw new HttpError(404, "NOT_FOUND", "Commande introuvable");
   }
   return toOrderResponse(order);
 }
 
-export async function updateStatusOrderService(id:number, user: { id: number; role: Role }, status: STATUSES) {
-  if (user.role !== "ADMIN") {
-    throw new AuthHttpError(403, "FORBIDDEN", "Ce role n'a pas les accreditations requises")
+export async function updateStatusOrderService(
+  id: number,
+  user: { id: number; role: Role },
+  newStatus: string,
+) {
+  const order = await findOrderById(id);
+
+  if (user.role === "CUSTOMER") {
+    if (!order || order.userId !== user.id) {
+      throw new HttpError(404, "NOT_FOUND", "Commande introuvable");
+    }
+    if (newStatus !== "CANCELLED") {
+      throw new HttpError(403, "FORBIDDEN", "Action non autorisée");
+    }
+    if (order.status !== "RECEIVED") {
+      throw new HttpError(409, "INVALID_TRANSITION", "Annulation impossible à ce stade");
+    }
+  } else {
+    if (!order) throw new HttpError(404, "NOT_FOUND", "Commande introuvable");
+    if (!NEXT_STATUSES[order.status]?.includes(newStatus)) {
+      throw new HttpError(
+        409,
+        "INVALID_TRANSITION",
+        `Passage de ${order.status} à ${newStatus} impossible`,
+      );
+    }
   }
 
-  const order = await prisma.order.findUnique({
-    where: { id}})
-  
-  if (!order) {
-    throw new AuthHttpError(404, "NOT_FOUND", "Commande introuvable")
-  }
-
-  return prisma.order.update({
-    where:{id},
-    data: {status}
-  })
+  const updated = await transitionOrder(id, order.status, newStatus);
+  const response = toOrderResponse(updated);
+  publishOrderUpdated(response);
+  return response;
 }

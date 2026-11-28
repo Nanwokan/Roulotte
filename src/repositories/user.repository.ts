@@ -1,4 +1,3 @@
-// repositories/user.repository.ts
 import { prisma } from "../lib/prisma.js";
 import type { AuthUserStore } from "../fourni/auth/auth.js";
 

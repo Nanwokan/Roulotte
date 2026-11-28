@@ -1,12 +1,14 @@
-// controllers/orders.controller.ts
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { HttpError } from "../utils/http-error.js";
-import { placeOrder, listOrders, getOrder, updateStatusOrderService } from "../services/orders.service.js";
-import { orderUpdateSchema } from "../schemas/order.schema.js";
-import { AuthHttpError } from "../fourni/auth/errors.js";
-import { prisma } from "../lib/prisma.js";
-const STATUSES = ["RECEIVED", "PREPARING", "READY", "PICKED_UP", "CANCELLED"];
+import {
+  placeOrder,
+  listOrders,
+  getOrder,
+  updateStatusOrderService,
+} from "../services/orders.service.js";
+import { orderUpdateSchema, listOrdersQuerySchema } from "../schemas/order.schema.js";
+import { idParamSchema, zodDetails } from "../schemas/common.schema.js";
 
 const createOrderSchema = z
   .object({
@@ -53,12 +55,7 @@ function handleError(res: Response, error: unknown) {
 export async function createOrder(req: Request, res: Response) {
   try {
     const result = createOrderSchema.safeParse(req.body);
-    if (!result.success) {
-      return validationError(
-        res,
-        result.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
-      );
-    }
+    if (!result.success) return validationError(res, zodDetails(result.error));
 
     const order = await placeOrder(req.user.id, result.data.items, result.data.note);
     return res.status(201).location(`/orders/${order.id}`).json(order);
@@ -69,18 +66,14 @@ export async function createOrder(req: Request, res: Response) {
 
 export async function updateStatusOrder(req: Request, res: Response) {
   try {
-    const id = Number(req.params.id)
-    const result = orderUpdateSchema.safeParse(req.body);
-    if (!result.success) {
-      throw new AuthHttpError(
-        400,
-        "VALIDATION_ERROR",
-        "Données invalides",
-      );
-    }
+    const params = idParamSchema.safeParse(req.params);
+    if (!params.success) return validationError(res, zodDetails(params.error));
 
-    const order = await updateStatusOrderService(id, req.user, result.data.status);
-    return res.status(201).location(`/orders/${order.id}`).json(order);
+    const body = orderUpdateSchema.safeParse(req.body);
+    if (!body.success) return validationError(res, zodDetails(body.error));
+
+    const order = await updateStatusOrderService(params.data.id, req.user, body.data.status);
+    return res.status(200).json(order);
   } catch (error) {
     return handleError(res, error);
   }
@@ -88,40 +81,15 @@ export async function updateStatusOrder(req: Request, res: Response) {
 
 export async function getOrders(req: Request, res: Response) {
   try {
-    const { status, sort, page, pageSize } = req.query;
-    const details: { path: string; message: string }[] = [];
+    const query = listOrdersQuerySchema.safeParse(req.query);
+    if (!query.success) return validationError(res, zodDetails(query.error));
 
-    let statuses: string[] | undefined;
-    if (status !== undefined) {
-      statuses =
-        typeof status === "string" ? status.split(",").map((s) => s.trim()) : [];
-      if (statuses.length === 0 || !statuses.every((s) => STATUSES.includes(s))) {
-        details.push({ path: "status", message: `Valeurs possibles : ${STATUSES.join(", ")}` });
-      }
-    }
-
-    if (sort !== undefined && sort !== "createdAt" && sort !== "-createdAt") {
-      details.push({ path: "sort", message: "Doit valoir 'createdAt' ou '-createdAt'" });
-    }
-
-    const pageNum = page === undefined ? 1 : typeof page === "string" ? Number(page) : NaN;
-    if (!Number.isInteger(pageNum) || pageNum < 1) {
-      details.push({ path: "page", message: "Doit être un entier >= 1" });
-    }
-
-    const pageSizeNum =
-      pageSize === undefined ? 20 : typeof pageSize === "string" ? Number(pageSize) : NaN;
-    if (!Number.isInteger(pageSizeNum) || pageSizeNum < 1 || pageSizeNum > 50) {
-      details.push({ path: "pageSize", message: "Doit être un entier entre 1 et 50" });
-    }
-
-    if (details.length > 0) return validationError(res, details);
-
+    const { status, sort, page, pageSize } = query.data;
     const result = await listOrders(req.user, {
-      statuses,
-      newestFirst: sort !== "createdAt",
-      page: pageNum,
-      pageSize: pageSizeNum,
+      statuses: status,
+      newestFirst: sort === "-createdAt",
+      page,
+      pageSize,
     });
     return res.status(200).json(result);
   } catch (error) {
@@ -131,14 +99,10 @@ export async function getOrders(req: Request, res: Response) {
 
 export async function getOrderById(req: Request, res: Response) {
   try {
-    const { id } = req.params;
-    if (!/^\d+$/.test(id) || Number(id) < 1) {
-      return validationError(res, [
-        { path: "id", message: "Doit être un entier strictement positif" },
-      ]);
-    }
+    const params = idParamSchema.safeParse(req.params);
+    if (!params.success) return validationError(res, zodDetails(params.error));
 
-    const order = await getOrder(Number(id), req.user);
+    const order = await getOrder(params.data.id, req.user);
     return res.status(200).json(order);
   } catch (error) {
     return handleError(res, error);
@@ -146,5 +110,4 @@ export async function getOrderById(req: Request, res: Response) {
 }
 
 export async function paymentOrder(req: Request, res: Response) {
-  //
 }

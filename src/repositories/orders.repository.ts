@@ -1,6 +1,6 @@
-// repositories/orders.repository.ts
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../utils/http-error.js";
+
 const orderInclude = {
   user: { select: { id: true, name: true } },
   orderItems: { include: { dish: { select: { name: true } } } },
@@ -9,7 +9,6 @@ const orderInclude = {
 export function findDishesByIds(ids: number[]) {
   return prisma.dish.findMany({ where: { id: { in: ids } } });
 }
-
 
 export function createOrder(data: {
   userId: number;
@@ -38,7 +37,6 @@ export function createOrder(data: {
       }
     }
 
-    // lever l'erreur dans la transaction = annulation de tous les décréments
     if (shortages.length > 0) {
       throw new HttpError(409, "OUT_OF_STOCK", "Stock insuffisant", shortages);
     }
@@ -78,4 +76,28 @@ export async function findOrders(params: {
 
 export function findOrderById(id: number) {
   return prisma.order.findUnique({ where: { id }, include: orderInclude });
+}
+
+export function transitionOrder(id: number, from: string, to: string) {
+  return prisma.$transaction(async (tx) => {
+    const result = await tx.order.updateMany({
+      where: { id, status: from },
+      data: { status: to },
+    });
+    if (result.count === 0) {
+      throw new HttpError(409, "INVALID_TRANSITION", "Changement de statut impossible");
+    }
+
+    if (to === "CANCELLED") {
+      const items = await tx.orderItem.findMany({ where: { orderId: id } });
+      for (const item of items) {
+        await tx.dish.updateMany({
+          where: { id: item.dishId, stock: { not: null } },
+          data: { stock: { increment: item.quantity } },
+        });
+      }
+    }
+
+    return tx.order.findUniqueOrThrow({ where: { id }, include: orderInclude });
+  });
 }
