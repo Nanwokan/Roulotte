@@ -2,10 +2,14 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { HttpError } from "../utils/http-error.js";
-import { placeOrder, listOrders, getOrder, updateStatusOrderService } from "../services/orders.service.js";
+import { placeOrder, listOrders, getOrder, updateStatusOrderService, payOrder } from "../services/orders.service.js";
 import { orderUpdateSchema } from "../schemas/order.schema.js";
+import { paymentSchema } from "../schemas/payment.schema.js";
+import { idParamSchema, zodDetails } from "../schemas/common.schema.js";
 import { AuthHttpError } from "../fourni/auth/errors.js";
-import { prisma } from "../lib/prisma.js";
+import { currentUser } from "../fourni/auth/index.js";
+import type { PaymentGateway } from "../lib/payment/payment-gateway.js";
+
 const STATUSES = ["RECEIVED", "PREPARING", "READY", "PICKED_UP", "CANCELLED"];
 
 const createOrderSchema = z
@@ -145,6 +149,19 @@ export async function getOrderById(req: Request, res: Response) {
   }
 }
 
-export async function paymentOrder(req: Request, res: Response) {
-  //
+export function paymentOrder(gateway: PaymentGateway) {
+  return async (req: Request, res: Response) => {
+    try {
+      const params = idParamSchema.safeParse(req.params);
+      if (!params.success) return validationError(res, zodDetails(params.error));
+
+      const body = paymentSchema.safeParse(req.body);
+      if (!body.success) return validationError(res, zodDetails(body.error));
+
+      const order = await payOrder(params.data.id, currentUser(req), body.data.token, gateway);
+      return res.status(200).json(order);
+    } catch (error) {
+      return handleError(res, error);
+    }
+  };
 }

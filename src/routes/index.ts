@@ -5,11 +5,12 @@ import allergenRoute from "./allergen.route.js";
 import dishRoute from "./dish.route.js";
 import orderRoute from "./order.route.js";
 import type { Auth } from "../fourni/auth/auth.js";
+import type { PaymentGateway } from "../lib/payment/payment-gateway.js";
 
-export default (app: Express, auth:Auth) => {
+export default (app: Express, auth:Auth, paymentGateway: PaymentGateway) => {
   healthRoute(app);
   categoryRoute(app);
   allergenRoute(app);
   dishRoute(app, auth);
-  orderRoute(app, auth);
+  orderRoute(app, auth, paymentGateway);
 };

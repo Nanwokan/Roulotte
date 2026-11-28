@@ -13,7 +13,7 @@ export function CreateApp() {
   installSecurity(app, { corsOrigin: process.env.CORS_ORIGIN }); // AVANT les routes
 
   app.use("/auth", container.auth.router);
-  registerRoutes(app, container.auth); // les routes
+  registerRoutes(app, container.auth, container.paymentGateway); // les routes
 
   app.use(authErrorHandler);
   app.use(notFound);
