@@ -79,3 +79,11 @@ export async function findOrders(params: {
 export function findOrderById(id: number) {
   return prisma.order.findUnique({ where: { id }, include: orderInclude });
 }
+
+export async function markOrderAsPaid(orderId: number): Promise<boolean> {
+  const result = await prisma.order.updateMany({
+    where: { id: orderId, paymentStatus: "UNPAID" },
+    data: { paymentStatus: "PAID" },
+  });
+  return result.count === 1;
+}
