@@ -1,6 +1,11 @@
-// routes/orders.routes.ts
 import type { Express } from "express";
-import { createOrder, updateStatusOrder, getOrders, getOrderById, paymentOrder } from "../controllers/orders.controller.js";
+import {
+  createOrder,
+  updateStatusOrder,
+  getOrders,
+  getOrderById,
+  paymentOrder,
+} from "../controllers/orders.controller.js";
 import type { Auth } from "../fourni/auth/auth.js";
 import type { PaymentGateway } from "../lib/payment/payment-gateway.js";
 

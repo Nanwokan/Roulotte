@@ -1,4 +1,3 @@
-// services/dishes.service.ts
 import {
   findDishes,
   findDishById,
@@ -27,27 +26,23 @@ export async function getDishById(id: number) {
 
 export async function createDishService(input: DishInput) {
   const { allergens, categoryId, ...fields } = input;
-  const codes = [...new Set(allergens)]; // pas de doublons
+  const codes = [...new Set(allergens)];  
 
-  // 422 : la catégorie doit exister
   const category = await findCategoryById(categoryId);
   if (!category) {
     throw new AuthHttpError(422, "INVALID_REFERENCE", "Catégorie inconnue");
   }
 
-  // 422 : tous les codes d'allergènes doivent exister
   const found = await findExistingAllergenOfDish(codes);
   if (found.length !== codes.length) {
     throw new AuthHttpError(422, "INVALID_REFERENCE", "Allergène inconnu");
   }
 
-  // 409 : le nom doit être unique
   const existing = await findDishByName(fields.name);
   if (existing) {
     throw new AuthHttpError(409, "CONFLICT", "Un plat porte déjà ce nom");
   }
 
-  // Prisma renvoie directement la forme du contrat
   return createDish({
     ...fields,
     category: { connect: { id: categoryId } },
@@ -83,7 +78,7 @@ export async function updateDishService(id: number, input: Partial<DishInput>) {
     });
     if (found.length !== codes.length)
       throw new AuthHttpError(422, "INVALID_REFERENCE", "Allergène inconnu");
-    data.allergens = { set: codes.map((code) => ({ code })) }; // remplace toute la liste
+    data.allergens = { set: codes.map((code) => ({ code })) };  
   }
 
   if (fields.name !== undefined) {
@@ -93,7 +88,6 @@ export async function updateDishService(id: number, input: Partial<DishInput>) {
     if (clash && clash.id !== id)
       throw new AuthHttpError(409, "CONFLICT", "Un plat porte déjà ce nom");
   }
-  // Prisma renvoie directement la forme du contrat
   return prisma.dish.update({
     where: { id },
     data,
