@@ -52,3 +52,13 @@ export function createDish(data: Prisma.DishCreateInput) {
     select: dishSelect,
   })
 }
+
+export type DishRow = NonNullable<Awaited<ReturnType<typeof findDishById>>>;
+
+// c'est ce que le Decorator "avec cache" va envelopper
+export interface DishReader {
+  findDishes(filters?: DishFilters): Promise<DishRow[]>;
+  findDishById(id: number): Promise<DishRow | null>;
+}
+
+export const prismaDishReader: DishReader = { findDishes, findDishById };
